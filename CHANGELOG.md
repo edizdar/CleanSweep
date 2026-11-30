@@ -2,6 +2,19 @@
 
 Bu dosya CleanSweep projesinin her sürümünde yapılan değişiklikleri ve neden güncellendiğini belgelemek için tutulur. GitHub'da oluşturulan her yeni Release notu bu dosyadaki ilgili sürüm başlığından otomatik alınır.
 
+## [0.8.0] - 2026-11-30
+
+### Neden Güncellendi?
+Kullanıcı talebi doğrultusunda Windows içine gömülü isteğe bağlı bileşenlerin resmi DISM yoluyla kaldırılabilmesi, silinemeyen Xbox arka plan çağrılarının tek tıkla devre dışı bırakılabilmesi ve inatçı programlarda resmi `winget uninstall` yedeğinin kullanılması sağlandı.
+
+### Yeni Özellikler
+- **Windows İsteğe Bağlı Bileşenleri (`Windows Bileşenleri` Sekmesi & `WindowsCapabilityService`)**: `Get-WindowsCapability -Online` ve `Remove-WindowsCapability -Online` üzerinden *Adım Kaydedici, Internet Explorer 11 Modu, Eski Windows Media Player, Windows Hello Yüz Tanıma, Matematik Tanıyıcı, Windows Faks ve Tarama, PowerShell ISE* gibi gömülü Windows özelliklerini tek tıkla kaldırma desteği eklendi (Wi-Fi/Ethernet sürücüleri, dil paketleri ve çekirdek bileşenler güvenlik kalkanı ile korunur).
+- **Xbox Game Bar / GameDVR Kontrolü (`GameDvrService`)**: `Windows Bileşenleri` sekmesinin üstüne tek tıkla Aç/Kapa anahtarı eklendi (`AppCaptureEnabled`, `GameDVR_Enabled`, `AllowGameDVR`).
+- **Zorla Kaldırmada Resmi `winget` Yedeği (`TryWingetUninstallAsync`)**: Win32 uygulamalarının kendi kaldırıcısı başarısız olup Zorla Kaldırma seçildiğinde, derin tarama öncesinde resmi `winget uninstall --silent` denenir.
+- **CLI Desteği**: `cleansweep capabilities list [--json]` komutu eklendi.
+
+---
+
 ## [0.7.0] - 2026-11-30
 
 ### Neden Güncellendi?

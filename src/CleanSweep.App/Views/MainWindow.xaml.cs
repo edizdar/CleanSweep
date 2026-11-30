@@ -23,6 +23,7 @@ public partial class MainWindow : Window
 {
     private readonly MainViewModel _vm = new();
     private bool _browsersLoaded;
+    private bool _capabilitiesLoaded;
     private bool _autorunLoaded;
 
     public MainWindow()
@@ -68,6 +69,7 @@ public partial class MainWindow : Window
         PanelHome.Visibility = NavHome.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
         PanelApps.Visibility = NavApps.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
         PanelBrowsers.Visibility = NavBrowsers.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+        PanelCapabilities.Visibility = NavCapabilities.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
         PanelAutorun.Visibility = NavAutorun.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
         PanelJunk.Visibility = NavJunk.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
         PanelRegistry.Visibility = NavRegistry.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
@@ -85,6 +87,15 @@ public partial class MainWindow : Window
         {
             _browsersLoaded = true;
             await _vm.RefreshExtensionsAsync();
+        }
+        else if (NavCapabilities.IsChecked == true)
+        {
+            _vm.RefreshGameDvrStatus();
+            if (!_capabilitiesLoaded)
+            {
+                _capabilitiesLoaded = true;
+                await _vm.RefreshCapabilitiesAsync();
+            }
         }
         else if (NavAutorun.IsChecked == true && !_autorunLoaded)
         {
@@ -216,6 +227,13 @@ public partial class MainWindow : Window
                 {
                     _vm.StatusMessage = $"{app.Name} için zorla MSIX kaldırma (-AllUsers + Provisioned) uygulanıyor...";
                     uninstallRes = await UninstallExecutor.RunForcedMsixUninstallAsync(app);
+                }
+                else
+                {
+                    _vm.StatusMessage = $"{app.Name} için resmi winget paket yöneticisi deneniyor...";
+                    var wingetRes = await UninstallExecutor.TryWingetUninstallAsync(app);
+                    if (wingetRes.Success)
+                        uninstallRes = wingetRes;
                 }
             }
 
@@ -480,6 +498,42 @@ public partial class MainWindow : Window
     {
         if (BrowsersGrid.SelectedItem is BrowserExtension ext && Directory.Exists(ext.ExtensionPath))
             Process.Start(new ProcessStartInfo { FileName = ext.ExtensionPath, UseShellExecute = true });
+    }
+
+    // Windows Capabilities & Xbox GameDVR
+    private async void RefreshCapabilities_Click(object sender, RoutedEventArgs e) => await _vm.RefreshCapabilitiesAsync();
+
+    private void ToggleGameDvr_Click(object sender, RoutedEventArgs e)
+    {
+        bool target = !_vm.IsGameDvrEnabled;
+        var (ok, message) = GameDvrService.SetEnabled(target);
+        _vm.RefreshGameDvrStatus();
+        _vm.StatusMessage = message;
+        if (!ok)
+            MessageBox.Show(message, "Xbox Game Bar / GameDVR", MessageBoxButton.OK, MessageBoxImage.Warning);
+    }
+
+    private async void RemoveCapability_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement fe || fe.DataContext is not WindowsCapabilityItem cap)
+            return;
+
+        if (MessageBox.Show($"'{cap.DisplayName}' ({cap.Name}) Windows bileşeni resmi DISM komutu ile kaldırılsın mı?",
+                "Windows Bileşeni Kaldır", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+            return;
+
+        _vm.IsBusy = true;
+        _vm.StatusMessage = $"'{cap.DisplayName}' bileşeni kaldırılıyor...";
+        try
+        {
+            var res = await _vm.CapabilityService.RemoveCapabilityAsync(cap.Name);
+            MessageBox.Show(res.Summary, "Windows Bileşenleri", MessageBoxButton.OK, res.Success ? MessageBoxImage.Information : MessageBoxImage.Warning);
+            await _vm.RefreshCapabilitiesAsync();
+        }
+        finally
+        {
+            _vm.IsBusy = false;
+        }
     }
 
     // Autorun
@@ -907,6 +961,10 @@ public partial class MainWindow : Window
 
         NavAbout.IsChecked = true;
         await RenderAsync("07-hakkinda.png");
+
+        NavCapabilities.IsChecked = true;
+        await _vm.RefreshCapabilitiesAsync();
+        await RenderAsync("08-windows-bilesenleri.png");
     }
 
     private void OpenHyperlink_RequestNavigate(object sender, RequestNavigateEventArgs e)
@@ -1030,6 +1088,8 @@ public partial class MainWindow : Window
                 await _vm.RefreshAppsAsync();
             else if (PanelBrowsers.Visibility == Visibility.Visible)
                 await _vm.RefreshExtensionsAsync();
+            else if (PanelCapabilities.Visibility == Visibility.Visible)
+                await _vm.RefreshCapabilitiesAsync();
             else if (PanelAutorun.Visibility == Visibility.Visible)
                 await _vm.RefreshAutorunAsync();
             else if (PanelJunk.Visibility == Visibility.Visible)

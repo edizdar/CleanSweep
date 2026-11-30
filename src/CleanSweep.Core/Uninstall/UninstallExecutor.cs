@@ -274,6 +274,104 @@ public static class UninstallExecutor
         catch { }
     }
 
+    public static bool IsWingetAvailable()
+    {
+        try
+        {
+            var psi = new ProcessStartInfo
+            {
+                FileName = "winget.exe",
+                Arguments = "--version",
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                UseShellExecute = false,
+                CreateNoWindow = true
+            };
+            using var proc = Process.Start(psi);
+            if (proc == null) return false;
+            return proc.WaitForExit(3000) && proc.ExitCode == 0;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    public static async Task<OperationResult> TryWingetUninstallAsync(InstalledApp app, CancellationToken ct = default)
+    {
+        var result = new OperationResult();
+        if (app.IsSystemComponent || AppxProvider.IsProtectedSystemAppLocation(app.InstallLocation))
+        {
+            result.Success = false;
+            result.Summary = $"'{app.Name}' korumalı sistem bileşeni olduğu için winget ile de kaldırılamaz.";
+            result.Errors.Add(result.Summary);
+            return result;
+        }
+
+        string safeName = (app.Name ?? string.Empty).Replace("\"", "").Trim();
+        if (string.IsNullOrWhiteSpace(safeName))
+        {
+            result.Success = false;
+            result.Summary = "Geçerli uygulama adı bulunamadı.";
+            result.Errors.Add(result.Summary);
+            return result;
+        }
+
+        try
+        {
+            var psi = new ProcessStartInfo
+            {
+                FileName = "winget.exe",
+                Arguments = $"uninstall --name \"{safeName}\" --exact --silent --accept-source-agreements --disable-interactivity",
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                StandardOutputEncoding = Encoding.UTF8,
+                StandardErrorEncoding = Encoding.UTF8,
+                UseShellExecute = false,
+                CreateNoWindow = true
+            };
+
+            using var proc = Process.Start(psi);
+            if (proc == null)
+            {
+                result.Success = false;
+                result.Summary = "winget.exe başlatılamadı.";
+                result.Errors.Add(result.Summary);
+                return result;
+            }
+
+            using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            cts.CancelAfter(TimeSpan.FromSeconds(90));
+
+            string stdout = await proc.StandardOutput.ReadToEndAsync(cts.Token);
+            string stderr = await proc.StandardError.ReadToEndAsync(cts.Token);
+            await proc.WaitForExitAsync(cts.Token);
+
+            result.Success = proc.ExitCode == 0;
+            if (result.Success)
+            {
+                result.Summary = $"'{app.Name}' resmi winget paket yöneticisi ile kaldırıldı.";
+            }
+            else
+            {
+                string detail = !string.IsNullOrWhiteSpace(stderr) ? stderr.Trim() : stdout.Trim();
+                result.Summary = string.IsNullOrWhiteSpace(detail)
+                    ? $"winget kaldırma başarısız oldu (çıkış kodu: {proc.ExitCode})."
+                    : $"winget kaldırma tamamlanamadı (çıkış kodu: {proc.ExitCode}).";
+                if (!string.IsNullOrWhiteSpace(detail))
+                    result.Errors.Add(detail);
+            }
+            return result;
+        }
+        catch (Exception ex)
+        {
+            result.Success = false;
+            result.Summary = $"winget çalıştırılamadı: {ex.Message}";
+            result.Errors.Add(ex.Message);
+            return result;
+        }
+    }
+
     public static async Task<bool> TryCreateSystemRestorePointAsync(string description)
     {
         try

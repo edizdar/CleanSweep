@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <img alt="Sürüm" src="https://img.shields.io/badge/Sürüm-v0.7.0-3B82F6?style=for-the-badge" />
+  <img alt="Sürüm" src="https://img.shields.io/badge/Sürüm-v0.8.0-3B82F6?style=for-the-badge" />
   <img alt="Platform" src="https://img.shields.io/badge/Platform-Windows%2010%2F11%20(x64)-06B6D4?style=for-the-badge" />
   <img alt=".NET" src="https://img.shields.io/badge/.NET-10.0-512BD4?style=for-the-badge" />
   <img alt="Lisans" src="https://img.shields.io/badge/Lisans-MIT-22C55E?style=for-the-badge" />
@@ -69,11 +69,16 @@ Kaldırılmış programlardan geride kalan kırık `Uninstall`, `Run/RunOnce`, `
 
 ![Hakkında & Güncelleme](docs/screenshots/07-hakkinda.png)
 
+### 8. Windows Bileşenleri (DISM) & Xbox GameDVR Kontrolü
+Resmi `DISM / Remove-WindowsCapability` altyapısı ile *Adım Kaydedici, Internet Explorer 11 Modu, Eski Windows Media Player, Windows Faks ve Tarama, PowerShell ISE* gibi Windows'un gömülü isteğe bağlı özelliklerini sürücülere ve dil paketlerine dokunmadan kaldırabilir; üst kısımdan **Xbox Game Bar / GameDVR** arka plan yakalamasını tek tıkla açıp kapatabilirsiniz:
+
+![Windows Bileşenleri](docs/screenshots/08-windows-bilesenleri.png)
+
 ---
 
 ## Revo Uninstaller Pro ile Karşılaştırma
 
-| Özellik | Revo Uninstaller Pro | CleanSweep (`v0.7.0`) |
+| Özellik | Revo Uninstaller Pro | CleanSweep (`v0.8.0`) |
 |---|---|---|
 | **Lisans & Kaynak** | Kapalı kaynak / Ücretli | **MIT Lisansı / %100 Açık Kaynak** |
 | **Kullanım Kolaylığı** | Teknik menüler | **Kolay Mod (4 dev kart) + Uzman Modu** |
@@ -126,6 +131,9 @@ cleansweep quarantine restore <session-id>
 # Kayıt defteri artığı tarama ve önizleme temizliği
 cleansweep registry scan
 cleansweep registry clean --dry-run
+
+# İsteğe bağlı Windows bileşenlerini listele (DISM)
+cleansweep capabilities list
 ```
 
 ---
@@ -137,8 +145,8 @@ Her güncellemede sürüm numarası `Directory.Build.props` üzerinden artırıl
 GitHub üzerinde yeni sürüm yayınlamak için etiket (tag) oluşturup göndermeniz yeterlidir; [release.yml](.github/workflows/release.yml) otomatik olarak testleri çalıştırır, `.zip` paketini derler ve `CHANGELOG.md` içindeki ilgili sürüm notlarıyla GitHub Release sayfasını yayınlar:
 
 ```powershell
-git tag v0.7.0
-git push origin v0.7.0
+git tag v0.8.0
+git push origin v0.8.0
 ```
 
 ---
@@ -151,7 +159,7 @@ Gereksinimler: **Windows 10/11 (x64)** ve **.NET 10 SDK**.
 # Derle
 dotnet build CleanSweep.sln -c Release
 
-# Otomatik testleri çalıştır (68 test)
+# Otomatik testleri çalıştır (72 test)
 dotnet test CleanSweep.sln -c Release --no-build
 
 # Tek dosya .exe olarak yayınla

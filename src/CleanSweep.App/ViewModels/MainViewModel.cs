@@ -28,6 +28,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
     private readonly JunkCleanerService _junkService = new();
     private readonly RegistryCleanerService _registryService = new();
     private readonly FileShredderService _shredderService = new();
+    private readonly WindowsCapabilityService _capabilityService = new();
 
     private List<AppDisplayItem> _allAppItems = [];
     private List<InstalledApp> _allApps = [];
@@ -49,6 +50,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
     private string _selectedAppsSummary = "Tekli kaldırmak için satırdaki 'Kaldır'a, toplu kaldırmak için kutucuklara tıklayın";
     private string _updateStatusText = "Yeni sürümleri kontrol etmek için 'Güncellemeleri Denetle' butonuna tıklayın.";
     private SystemDiskStatus _systemDisk = SystemHealthService.GetSystemDiskStatus();
+    private bool _isGameDvrEnabled = GameDvrService.GetStatus().IsEnabled;
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
@@ -58,6 +60,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
     public ObservableCollection<JunkCategory> JunkCategories { get; } = [];
     public ObservableCollection<RegistryCleanCategory> RegistryCategories { get; } = [];
     public ObservableCollection<RegistryIssueItem> RegistryIssues { get; } = [];
+    public ObservableCollection<WindowsCapabilityItem> WindowsCapabilities { get; } = [];
     public ObservableCollection<string> ShredTargets { get; } = [];
     public ObservableCollection<WindowsToolItem> WindowsTools { get; } = new(WindowsToolsCatalog.GetAll());
     public ObservableCollection<WindowsToolItem> FilteredWindowsTools { get; } = new(WindowsToolsCatalog.GetAll());
@@ -241,6 +244,23 @@ public sealed class MainViewModel : INotifyPropertyChanged
     public bool HasNoQuarantine => QuarantineSessions.Count == 0;
     public bool HasNoExtensions => BrowserExtensions.Count == 0;
     public bool HasNoRegistryIssues => RegistryIssues.Count == 0;
+    public bool HasNoCapabilities => WindowsCapabilities.Count == 0;
+
+    public bool IsGameDvrEnabled
+    {
+        get => _isGameDvrEnabled;
+        set
+        {
+            if (_isGameDvrEnabled == value) return;
+            _isGameDvrEnabled = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(GameDvrStatusText));
+        }
+    }
+
+    public string GameDvrStatusText => _isGameDvrEnabled
+        ? "Açık (Xbox Game Bar aktif)"
+        : "Kapalı (Arka plan yakalama devre dışı)";
 
     public string RulesDirectory => _ruleRepository.RulesDirectory;
 
@@ -253,6 +273,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
     public JunkCleanerService JunkService => _junkService;
     public RegistryCleanerService RegistryService => _registryService;
     public FileShredderService ShredderService => _shredderService;
+    public WindowsCapabilityService CapabilityService => _capabilityService;
 
     public MainViewModel()
     {
@@ -543,6 +564,30 @@ public sealed class MainViewModel : INotifyPropertyChanged
         OnPropertyChanged(nameof(SystemDisk));
         OnPropertyChanged(nameof(DiskSummaryText));
         OnPropertyChanged(nameof(DiskUsedPercent));
+    }
+
+    public void RefreshGameDvrStatus()
+    {
+        IsGameDvrEnabled = GameDvrService.GetStatus().IsEnabled;
+    }
+
+    public async Task RefreshCapabilitiesAsync()
+    {
+        IsBusy = true;
+        StatusMessage = "Windows isteğe bağlı bileşenleri taranıyor (DISM)...";
+        try
+        {
+            var caps = await _capabilityService.GetInstalledCapabilitiesAsync();
+            WindowsCapabilities.Clear();
+            foreach (var cap in caps) WindowsCapabilities.Add(cap);
+            OnPropertyChanged(nameof(HasNoCapabilities));
+            RefreshGameDvrStatus();
+            StatusMessage = $"{caps.Count} isteğe bağlı Windows bileşeni listelendi.";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
     }
 
     public void RecalculateSelectedAppsSummary()

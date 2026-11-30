@@ -5,6 +5,7 @@ using CleanSweep.Core.Discovery;
 using CleanSweep.Core.Models;
 using CleanSweep.Core.Quarantine;
 using CleanSweep.Core.Scanning;
+using CleanSweep.Core.Tools;
 using CleanSweep.Core.Tracing;
 using CleanSweep.Core.Uninstall;
 
@@ -47,6 +48,7 @@ internal static class Program
                 "trace" => await HandleTraceAsync(rest, asJson),
                 "quarantine" => HandleQuarantine(rest, asJson),
                 "registry" => await HandleRegistryAsync(rest, asJson),
+                "capabilities" => await HandleCapabilitiesAsync(rest, asJson),
                 "rules" => HandleRules(rest, asJson),
                 _ => UnknownCommand(command)
             };
@@ -509,6 +511,29 @@ internal static class Program
         return 0;
     }
 
+    private static async Task<int> HandleCapabilitiesAsync(string[] args, bool asJson)
+    {
+        string sub = args.Length > 0 ? args[0].ToLowerInvariant() : "list";
+        if (sub != "list")
+        {
+            Console.Error.WriteLine("Kullanım: cleansweep capabilities list [--json]");
+            return 2;
+        }
+
+        var svc = new WindowsCapabilityService();
+        var caps = await svc.GetInstalledCapabilitiesAsync();
+        if (asJson)
+        {
+            Console.WriteLine(JsonSerializer.Serialize(caps, JsonOptions));
+            return 0;
+        }
+
+        Console.WriteLine($"Toplam {caps.Count} isteğe bağlı Windows bileşeni bulundu:\n");
+        foreach (var cap in caps)
+            Console.WriteLine($"- {cap.DisplayName} [{cap.Name}]");
+        return 0;
+    }
+
     private static InstalledApp? FindTargetApp(IReadOnlyList<InstalledApp> apps, string query)
     {
         return apps.FirstOrDefault(a => a.Name.Equals(query, StringComparison.OrdinalIgnoreCase))
@@ -576,6 +601,7 @@ Kullanım:
   cleansweep quarantine purge <session-id>
   cleansweep registry scan [--all] [--json]
   cleansweep registry clean [--all] [--dry-run] [--no-quarantine] [--json]
+  cleansweep capabilities list [--json]
   cleansweep rules list [--json]
 """);
     }
