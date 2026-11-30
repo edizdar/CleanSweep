@@ -34,6 +34,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
     private string _searchQuery = string.Empty;
     private string _toolsSearchQuery = string.Empty;
     private AppSource? _sourceFilter;
+    private bool _showProtectedSystemComponents;
     private bool _isBusy;
     private bool _isExpertMode;
     private string _statusMessage = "Hazır.";
@@ -92,7 +93,15 @@ public sealed class MainViewModel : INotifyPropertyChanged
 
     public string ModeToggleText => IsExpertMode ? "Uzman Modu: Açık" : "Kolay Mod (Önerilen)";
 
-    public string TotalAppsCountText => _allApps.Count == 0 ? "Yükleniyor..." : $"{_allApps.Count} program bulundu";
+    public string TotalAppsCountText
+    {
+        get
+        {
+            if (_allApps.Count == 0) return "Yükleniyor...";
+            int removable = _allApps.Count(a => !a.IsSystemComponent);
+            return $"{removable} program bulundu";
+        }
+    }
     public string ActiveAutorunCountText => $"{AutorunEntries.Count} başlangıç öğesi";
     public string QuarantineCountText => QuarantineSessions.Count == 0 ? "Henüz yedek yok" : $"{QuarantineSessions.Count} geri yüklenebilir yedek";
     public string ExtensionsCountText => BrowserExtensions.Count == 0 ? "Tarayıcıları tara" : $"{BrowserExtensions.Count} eklenti bulundu";
@@ -130,6 +139,19 @@ public sealed class MainViewModel : INotifyPropertyChanged
             _sourceFilter = value;
             OnPropertyChanged();
             ApplyFilter();
+        }
+    }
+
+    public bool ShowProtectedSystemComponents
+    {
+        get => _showProtectedSystemComponents;
+        set
+        {
+            if (_showProtectedSystemComponents == value) return;
+            _showProtectedSystemComponents = value;
+            OnPropertyChanged();
+            ApplyFilter();
+            OnPropertyChanged(nameof(TotalAppsCountText));
         }
     }
 
@@ -497,6 +519,9 @@ public sealed class MainViewModel : INotifyPropertyChanged
     {
         FilteredApps.Clear();
         IEnumerable<AppDisplayItem> query = _allAppItems;
+
+        if (!_showProtectedSystemComponents)
+            query = query.Where(a => !a.IsSystemComponent);
 
         if (_sourceFilter.HasValue)
             query = query.Where(a => a.Source == _sourceFilter.Value);

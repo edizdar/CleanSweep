@@ -82,6 +82,9 @@ public partial class ForcedUninstallWindow : Window
             InstallLocation = folder,
             DisplayIcon = TxtExe.Text.Trim(),
             RegistryKeyPath = _prefilled?.RegistryKeyPath ?? string.Empty,
+            PackageFullName = _prefilled?.PackageFullName ?? string.Empty,
+            PackageFamilyName = _prefilled?.PackageFamilyName ?? string.Empty,
+            IsSystemComponent = _prefilled?.IsSystemComponent ?? false,
             Source = _prefilled?.Source ?? AppSource.Win32
         };
 

@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Text;
 using System.Text.Json;
 using System.Xml.Linq;
 using CleanSweep.Core.Models;
@@ -17,6 +18,17 @@ public sealed class AppxProvider : IAppDiscoveryProvider
         public string? Publisher { get; set; }
         public string? Version { get; set; }
         public string? InstallLocation { get; set; }
+        public bool NonRemovable { get; set; }
+    }
+
+    public static bool IsProtectedSystemAppLocation(string? installLocation)
+    {
+        if (string.IsNullOrWhiteSpace(installLocation)) return false;
+        string winDir = Environment.GetFolderPath(Environment.SpecialFolder.Windows).TrimEnd('\\');
+        string systemApps = Path.Combine(winDir, "SystemApps") + "\\";
+        return installLocation.StartsWith(systemApps, StringComparison.OrdinalIgnoreCase)
+            || installLocation.Equals(Path.Combine(winDir, "SystemApps"), StringComparison.OrdinalIgnoreCase)
+            || installLocation.Contains(@"\Windows\SystemApps\", StringComparison.OrdinalIgnoreCase);
     }
 
     public async Task<IReadOnlyList<InstalledApp>> DiscoverAsync(CancellationToken cancellationToken = default)
@@ -27,9 +39,11 @@ public sealed class AppxProvider : IAppDiscoveryProvider
             var psi = new ProcessStartInfo
             {
                 FileName = "powershell.exe",
-                Arguments = "-NoProfile -NonInteractive -ExecutionPolicy Bypass -Command \"Get-AppxPackage | Where-Object { -not $_.IsFramework -and -not $_.IsResourcePackage } | Select-Object Name,PackageFullName,PackageFamilyName,Publisher,Version,InstallLocation | ConvertTo-Json -Compress\"",
+                Arguments = "-NoProfile -NonInteractive -ExecutionPolicy Bypass -Command \"[Console]::OutputEncoding = [System.Text.Encoding]::UTF8; Get-AppxPackage | Where-Object { -not $_.IsFramework -and -not $_.IsResourcePackage } | Select-Object Name,PackageFullName,PackageFamilyName,Publisher,Version,InstallLocation,NonRemovable | ConvertTo-Json -Compress\"",
                 RedirectStandardOutput = true,
                 RedirectStandardError = true,
+                StandardOutputEncoding = Encoding.UTF8,
+                StandardErrorEncoding = Encoding.UTF8,
                 UseShellExecute = false,
                 CreateNoWindow = true
             };
@@ -78,6 +92,7 @@ public sealed class AppxProvider : IAppDiscoveryProvider
                     InstallLocation = item.InstallLocation ?? string.Empty,
                     PackageFullName = item.PackageFullName,
                     PackageFamilyName = item.PackageFamilyName ?? string.Empty,
+                    IsSystemComponent = item.NonRemovable || IsProtectedSystemAppLocation(item.InstallLocation),
                     UninstallString = $"powershell.exe -NoProfile -Command \"Remove-AppxPackage -Package '{item.PackageFullName}'\"",
                     QuietUninstallString = $"powershell.exe -NoProfile -Command \"Remove-AppxPackage -Package '{item.PackageFullName}'\"",
                     SuggestedQuietCommand = $"powershell.exe -NoProfile -Command \"Remove-AppxPackage -Package '{item.PackageFullName}'\""

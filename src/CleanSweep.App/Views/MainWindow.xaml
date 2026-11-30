@@ -341,13 +341,22 @@
                 </DockPanel>
 
                 <!-- Filter Chips (Always visible so anyone can switch between Win32 & Windows Store Apps!) -->
-                <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,10">
-                    <RadioButton Content="Tümü" Style="{StaticResource FilterChip}" IsChecked="True" Tag="All" Checked="SourceFilter_Checked"/>
-                    <RadioButton Content="Programlar (Win32)" Style="{StaticResource FilterChip}" Tag="Win32" Checked="SourceFilter_Checked"/>
-                    <RadioButton Content="Windows Uygulamaları (Store)" Style="{StaticResource FilterChip}" Tag="Msix" Checked="SourceFilter_Checked"/>
-                    <RadioButton Content="Scoop" Style="{StaticResource FilterChip}" Tag="Scoop" Checked="SourceFilter_Checked"/>
-                    <RadioButton Content="Chocolatey" Style="{StaticResource FilterChip}" Tag="Chocolatey" Checked="SourceFilter_Checked"/>
-                </StackPanel>
+                <DockPanel Grid.Row="1" Margin="0,0,0,10" LastChildFill="False">
+                    <StackPanel Orientation="Horizontal" DockPanel.Dock="Left">
+                        <RadioButton Content="Tümü" Style="{StaticResource FilterChip}" IsChecked="True" Tag="All" Checked="SourceFilter_Checked"/>
+                        <RadioButton Content="Programlar (Win32)" Style="{StaticResource FilterChip}" Tag="Win32" Checked="SourceFilter_Checked"/>
+                        <RadioButton Content="Windows Uygulamaları (Store)" Style="{StaticResource FilterChip}" Tag="Msix" Checked="SourceFilter_Checked"/>
+                        <RadioButton Content="Scoop" Style="{StaticResource FilterChip}" Tag="Scoop" Checked="SourceFilter_Checked"/>
+                        <RadioButton Content="Chocolatey" Style="{StaticResource FilterChip}" Tag="Chocolatey" Checked="SourceFilter_Checked"/>
+                    </StackPanel>
+                    <CheckBox Content="Windows Sistem Bileşenlerini Göster"
+                              IsChecked="{Binding ShowProtectedSystemComponents, Mode=TwoWay}"
+                              DockPanel.Dock="Right"
+                              VerticalAlignment="Center"
+                              Foreground="{StaticResource TextSecondaryBrush}"
+                              FontSize="12"
+                              ToolTip="Windows'un NonRemovable olarak koruduğu çekirdek sistem uygulamalarını da listede gösterir."/>
+                </DockPanel>
 
                 <DataGrid x:Name="AppsGrid"
                           Grid.Row="2"
@@ -391,7 +400,8 @@
                         <DataGridTemplateColumn Header="İşlem" Width="96">
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate>
-                                    <Button Content="Kaldır"
+                                    <Button Content="{Binding ActionButtonText}"
+                                            ToolTip="{Binding ActionToolTip}"
                                             Style="{StaticResource AccentButton}"
                                             Padding="12,4"
                                             FontSize="12"

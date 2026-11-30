@@ -176,6 +176,16 @@ public partial class MainWindow : Window
 
     private async Task UninstallSingleAppAsync(InstalledApp app)
     {
+        if (app.IsSystemComponent)
+        {
+            MessageBox.Show(
+                $"'{app.Name}' Windows'un korumalı çekirdek sistem bileşenidir (NonRemovable).\n\nKonum: {app.InstallLocation}\n\nWindows bu tür işletim sistemi bileşenlerinin hem normal hem de Zorla Kaldırma ile silinmesini engeller (hata kodu 0x80073CFA).",
+                "Korumalı Windows Bileşeni",
+                MessageBoxButton.OK,
+                MessageBoxImage.Information);
+            return;
+        }
+
         if (MessageBox.Show($"'{app.Name}' kaldırılacak ve ardından tüm artık dosya ve kayıt defteri anahtarları taranacak.\nDevam edilsin mi?",
                 "Kaldırma Onayı", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
             return;
@@ -200,7 +210,13 @@ public partial class MainWindow : Window
                     await _vm.RefreshAppsAsync();
                     return;
                 }
+
                 forcedFallback = true;
+                if (app.Source == AppSource.Msix)
+                {
+                    _vm.StatusMessage = $"{app.Name} için zorla MSIX kaldırma (-AllUsers + Provisioned) uygulanıyor...";
+                    uninstallRes = await UninstallExecutor.RunForcedMsixUninstallAsync(app);
+                }
             }
 
             _vm.StatusMessage = $"{app.Name} için artık dosyalar ve kayıt defteri taranıyor...";
@@ -225,7 +241,8 @@ public partial class MainWindow : Window
             }
             else
             {
-                MessageBox.Show($"{uninstallRes.Summary}\nEk kalıntı tespit edilmedi.", "CleanSweep", MessageBoxButton.OK, MessageBoxImage.Information);
+                MessageBox.Show($"{uninstallRes.Summary}\nEk kalıntı tespit edilmedi.", "CleanSweep",
+                    MessageBoxButton.OK, uninstallRes.Success ? MessageBoxImage.Information : MessageBoxImage.Warning);
             }
 
             await _vm.RefreshAppsAsync();
@@ -253,6 +270,19 @@ public partial class MainWindow : Window
         {
             MessageBox.Show("Toplu kaldırma için en az bir programın kutucuğunu işaretleyin.", "CleanSweep", MessageBoxButton.OK, MessageBoxImage.Information);
             return;
+        }
+
+        int protectedSkipped = selected.RemoveAll(a => a.IsSystemComponent);
+        if (selected.Count == 0)
+        {
+            MessageBox.Show("Seçilen uygulamalar Windows'un korumalı çekirdek sistem bileşeni (NonRemovable) olduğu için toplu kaldırılamaz.",
+                "Korumalı Windows Bileşeni", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+        if (protectedSkipped > 0)
+        {
+            MessageBox.Show($"{protectedSkipped} adet korumalı Windows sistem bileşeni atlandı; kalan {selected.Count} program kaldırılacak.",
+                "CleanSweep", MessageBoxButton.OK, MessageBoxImage.Information);
         }
 
         if (MessageBox.Show($"{selected.Count} program sırayla kaldırılacak ve ardından tüm artık dosya + kayıt defteri anahtarları taranıp size sunulacak.\nOnaylıyor musunuz?",
@@ -328,9 +358,46 @@ public partial class MainWindow : Window
     private async void ForcedUninstall_Click(object sender, RoutedEventArgs e)
     {
         var prefilled = (AppsGrid.SelectedItem as AppDisplayItem)?.App;
+        if (prefilled?.IsSystemComponent == true)
+        {
+            MessageBox.Show(
+                $"'{prefilled.Name}' Windows'un korumalı çekirdek sistem bileşenidir (NonRemovable).\n\nWindows bu paketin Zorla Kaldırma ile silinmesine izin vermez.",
+                "Korumalı Windows Bileşeni",
+                MessageBoxButton.OK,
+                MessageBoxImage.Information);
+            return;
+        }
+
         var dlg = new ForcedUninstallWindow(prefilled) { Owner = this };
         if (dlg.ShowDialog() == true && dlg.TargetApp != null)
         {
+            if (dlg.TargetApp.Source == AppSource.Msix && !string.IsNullOrWhiteSpace(dlg.TargetApp.PackageFullName))
+            {
+                if (dlg.TargetApp.IsSystemComponent)
+                {
+                    MessageBox.Show(
+                        $"'{dlg.TargetApp.Name}' Windows'un korumalı çekirdek sistem bileşeni (NonRemovable) olduğu için kaldırılamaz.",
+                        "Korumalı Windows Bileşeni", MessageBoxButton.OK, MessageBoxImage.Information);
+                    return;
+                }
+
+                _vm.IsBusy = true;
+                _vm.StatusMessage = $"{dlg.TargetApp.Name} için zorla MSIX kaldırma uygulanıyor...";
+                try
+                {
+                    var msixRes = await UninstallExecutor.RunForcedMsixUninstallAsync(dlg.TargetApp);
+                    _vm.StatusMessage = msixRes.Summary;
+                    if (!msixRes.Success)
+                    {
+                        MessageBox.Show(msixRes.Summary, "Zorla MSIX Kaldırma", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    }
+                }
+                finally
+                {
+                    _vm.IsBusy = false;
+                }
+            }
+
             await RunScanDialogAsync(
                 dlg.TargetApp,
                 new ScanOptions { Depth = dlg.SelectedDepth, IsForcedUninstall = true },

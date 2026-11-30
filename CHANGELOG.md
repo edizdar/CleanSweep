@@ -2,6 +2,19 @@
 
 Bu dosya CleanSweep projesinin her sürümünde yapılan değişiklikleri ve neden güncellendiğini belgelemek için tutulur. GitHub'da oluşturulan her yeni Release notu bu dosyadaki ilgili sürüm başlığından otomatik alınır.
 
+## [0.7.0] - 2026-11-30
+
+### Neden Güncellendi?
+Windows Çekirdek Sistem Uygulamalarının (`NonRemovable`, `C:\Windows\SystemApps\*`) kaldırılabilir normal uygulamalar gibi görünüp `0x80073CFA` hatası vermesi, PowerShell hata çıktılarında Türkçe karakterlerin bozulması ve kaldırılabilir Microsoft Store (MSIX) uygulamaları için zorla kaldırma yolunun eksik olması giderildi.
+
+### Yeni Özellikler & Düzeltmeler
+- **Korumalı Windows Çekirdek Bileşenleri Filtresi (`NonRemovable`)**: `AppxProvider` artık Windows `NonRemovable` ve `C:\Windows\SystemApps` konumundaki sistem bileşenlerini tespit edip varsayılan listeden gizler; isteyen kullanıcılar `Program Kaldır` sekmesindeki **`Windows Sistem Bileşenlerini Göster`** kutucuğuyla bu korumalı bileşenleri `Korumalı` etiketiyle görebilir.
+- **Zorla MSIX / Store Kaldırma (`RunForcedMsixUninstallAsync`)**: Kaldırılabilir Store uygulamaları başarısız olduğunda veya doğrudan **`Silinmiyorsa Zorla Kaldır`** seçildiğinde; uygulama klasöründeki kilitli süreçleri kapatıp `Remove-AppxPackage -AllUsers` ve `Remove-AppxProvisionedPackage -Online` komutlarını uygular.
+- **UTF-8 Türkçe PowerShell Çıktısı & Anlaşılır Hata Çevirisi (`TranslateMsixError`)**: PowerShell çıktılarındaki karakter bozulmaları (encoding) düzeltildi; ham HRESULT yığın izleri yerine `0x80073CFA`, `0x80073D02`, `0x80073CF3` ve `0x80070005` kodları net Türkçe açıklamalarla gösteriliyor.
+- **Toplu ve Zorla Kaldırma Doğruluğu**: `ForcedUninstallWindow` artık MSIX paket kimliğini korur ve korumalı sistem bileşenleri için gereksiz Zorla Kaldırma denemesi önerilmez.
+
+---
+
 ## [0.6.0] - 2026-11-26
 
 ### Neden Güncellendi?

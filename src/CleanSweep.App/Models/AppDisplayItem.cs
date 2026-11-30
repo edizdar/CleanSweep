@@ -36,6 +36,12 @@ public sealed class AppDisplayItem : INotifyPropertyChanged
     public string InstallLocation => App.InstallLocation;
     public string UninstallString => App.UninstallString;
     public string RegistryKeyPath => App.RegistryKeyPath;
+    public bool IsSystemComponent => App.IsSystemComponent;
+    public bool CanUninstall => !App.IsSystemComponent;
+    public string ActionButtonText => App.IsSystemComponent ? "Korumalı" : "Kaldır";
+    public string ActionToolTip => App.IsSystemComponent
+        ? "Windows çekirdek sistem bileşeni (NonRemovable) — Windows tarafından korumalı."
+        : "Programı kaldır ve tüm artık dosya + kayıt defteri anahtarlarını tara.";
 
     public AppDisplayItem(InstalledApp app, ImageSource? icon)
     {
